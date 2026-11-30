@@ -52,6 +52,10 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 .sig-cell { flex:1; text-align:center; border-radius:6px; padding:4px 0; font-weight:700; border:1px solid var(--border); }
 .sig-gem { font-size:.72rem; color:var(--muted); margin:2px 0 0 76px; }
 .ch { text-decoration:underline dotted rgba(255,255,255,.35); text-underline-offset:3px; }
+#cardTap { position:fixed; inset:0; z-index:1001; background:rgba(5,5,15,.85); display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:20px; }
+#cardTap.open { display:flex; }
+#cardTap img { max-width:min(86vw,420px); max-height:76vh; border-radius:14px; box-shadow:0 10px 40px rgba(0,0,0,.7); }
+#cardTap div { color:#bbb; font-size:.8rem; }
 #cardHover { position:fixed; z-index:1000; width:230px; border-radius:11px; box-shadow:0 8px 28px rgba(0,0,0,.6); pointer-events:none; display:none; background:#0a0a18; }
 .dr-colors i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:3px; vertical-align:middle; }
 #valueScreen { padding:20px 16px; max-width:600px; margin:0 auto; }
@@ -941,7 +945,15 @@ function renderValue(){
 // ── Card picture on hover (mouse/trackpad only) ────────────────────────────
 function ci(c,label){const t=label||(c&&c.name)||'';return c&&c.image?`<span class="ch" data-img="${c.image}">${t}</span>`:t;}
 (function(){
-  if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches){
+    // Touch screens: tap a card name to see the card full-screen; tap anywhere to close
+    const ov=document.createElement('div');ov.id='cardTap';ov.innerHTML='<img alt=""><div>Tap anywhere to close</div>';document.body.appendChild(ov);
+    const im=ov.querySelector('img');
+    ov.addEventListener('click',()=>{ov.classList.remove('open');im.removeAttribute('src');});
+    document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-img]');if(!el||ov.contains(el))return;
+      e.preventDefault();e.stopPropagation();im.src=el.dataset.img;ov.classList.add('open');},true);
+    return;
+  }
   const img=document.createElement('img');img.id='cardHover';img.alt='';document.body.appendChild(img);
   let cur=null;
   const place=e=>{const w=230,h=img.offsetHeight||320,pad=16;
