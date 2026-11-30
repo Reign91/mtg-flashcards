@@ -22,7 +22,7 @@ header { background:var(--surface); border-bottom:1px solid var(--border); paddi
 header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 #homeBtn { background:var(--surface); color:var(--muted); border:1px solid var(--border); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:.85rem; display:none; }
 
-#modeTabs { background:var(--surface); border-bottom:1px solid var(--border); display:none; }
+#modeTabs { background:var(--surface); border-bottom:1px solid var(--border); display:none; font-size:0; white-space:nowrap; }
 .mode-tab { display:inline-block; width:25%; padding:10px; text-align:center; font-size:.78rem; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; }
 .mode-tab.active { color:var(--gold); border-bottom-color:var(--gold); font-weight:700; }
 
@@ -242,6 +242,14 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
     <span class="pill color-R" data-filter="color" data-val="R">R</span>
     <span class="pill color-G" data-filter="color" data-val="G">G</span>
     <span class="pill color-M" data-filter="color" data-val="M">Multi</span>
+  </div>
+  <div class="filter-group" title="Only study the best N cards in each color and rarity">
+    <label>Top:</label>
+    <span class="pill" data-top="1">1</span>
+    <span class="pill" data-top="2">2</span>
+    <span class="pill" data-top="3">3</span>
+    <span class="pill" data-top="4">4</span>
+    <span class="pill active" data-top="5">5</span>
   </div>
 </div>
 
@@ -557,8 +565,9 @@ function goHome(){
 }
 
 // ── STUDY ──────────────────────────────────────────────────────────────────
+let studyTop=5;
 function applyFilters(){
-  deck=allCards.filter(c=>(filterRarities.has('all')||filterRarities.has(c.rarity))&&(filterColors.has('all')||filterColors.has(c.color)));
+  deck=allCards.filter(c=>(filterRarities.has('all')||filterRarities.has(c.rarity))&&(filterColors.has('all')||filterColors.has(c.color))&&getRank(c)<=studyTop);
   idx=0;flipped=false;if(deck.length)render();
 }
 function render(){
@@ -733,6 +742,9 @@ function endQuiz(){
 function reviewMissed(){deck=quizMissed.map(m=>m.correct);idx=0;flipped=false;document.getElementById('filters').style.display='none';showScreen('study');render();}
 
 // ── STUDY FILTERS ──────────────────────────────────────────────────────────
+document.querySelectorAll('.pill[data-top]').forEach(p=>{
+  p.onclick=()=>{document.querySelectorAll('.pill[data-top]').forEach(x=>x.classList.remove('active'));p.classList.add('active');studyTop=parseInt(p.dataset.top);applyFilters();};
+});
 document.querySelectorAll('.pill[data-filter]').forEach(p=>{
   p.onclick=()=>{
     const f=p.dataset.filter,v=p.dataset.val;
