@@ -40,6 +40,14 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 .v-why { font-size:.7rem; color:var(--muted); margin-top:2px; }
 .v-stat { text-align:right; font-size:.75rem; white-space:nowrap; }
 .v-stat b { display:block; font-size:.9rem; }
+.v-pair { display:flex; align-items:center; gap:8px; margin-bottom:5px; font-size:.8rem; }
+.v-pair .pips { display:flex; gap:2px; width:34px; flex-shrink:0; }
+.v-pair .pips span { width:14px; height:14px; border-radius:50%; border:1px solid rgba(255,255,255,.25); }
+.v-pair .pname { width:76px; flex-shrink:0; }
+.v-pair .bar { flex:1; height:10px; background:var(--border); border-radius:6px; overflow:hidden; }
+.v-pair .bar div { height:100%; border-radius:6px; }
+.v-pair .pwr { width:92px; text-align:right; flex-shrink:0; white-space:nowrap; }
+.v-pair .pwr small { color:var(--muted); }
 .v-empty { color:var(--muted); font-size:.85rem; padding:20px 0; text-align:center; line-height:1.5; }
 
 /* SET SCREEN */
@@ -425,7 +433,8 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 <div id="valueScreen">
   <h2>💎 Value Picks</h2>
   <div class="v-intro">Compares how often each card wins (GIH WR) with how early drafters take it (avg pick), within the same rarity. Tap a card to study it.</div>
-  <div class="pill-row" id="valueRarity">
+  <div id="valuePairs"></div>
+  <div class="pill-row" id="valueRarity" style="margin-top:18px">
     <span class="pill active" data-vrar="common">Common</span>
     <span class="pill" data-vrar="uncommon">Uncommon</span>
     <span class="pill" data-vrar="rare">Rare</span>
@@ -776,7 +785,22 @@ document.querySelectorAll('[data-vrar]').forEach(p=>{
   p.onclick=()=>{document.querySelectorAll('[data-vrar]').forEach(x=>x.classList.remove('active'));p.classList.add('active');valueRarity=p.dataset.vrar;renderValue();};
 });
 function zscores(vals){const m=vals.reduce((a,b)=>a+b,0)/vals.length;const sd=Math.sqrt(vals.reduce((a,b)=>a+(b-m)**2,0)/vals.length)||1;return vals.map(v=>(v-m)/sd);}
+
+const GUILDS={WU:'Azorius',UB:'Dimir',BR:'Rakdos',RG:'Gruul',WG:'Selesnya',WB:'Orzhov',UR:'Izzet',BG:'Golgari',WR:'Boros',UG:'Simic'};
+function renderPairs(){
+  const el=document.getElementById('valuePairs');
+  const pairs=(currentMeta.color_pairs||[]).filter(p=>p.colors.length===2);
+  if(!pairs.length){
+    el.innerHTML=isPick()?'':`<div class="v-section"><h3>🎨 Color pairs</h3><div class="v-sub">Rebuild ${currentMeta.expansion||'this set'} with the latest builder to see which two-color decks win most.</div></div>`;
+    return;
+  }
+  const wrs=pairs.map(p=>p.winrate), lo=Math.min(...wrs)-1, hi=Math.max(...wrs);
+  const avg=pairs.reduce((a,p)=>a+p.winrate*p.games,0)/pairs.reduce((a,p)=>a+p.games,0);
+  el.innerHTML=`<div class="v-section"><h3>🎨 Color pairs</h3><div class="v-sub">Win rate of two-color decks${playersNote()}. Green beats the ${avg.toFixed(1)}% average.</div>`+
+    pairs.map(p=>`<div class="v-pair"><div class="pips">${[...p.colors].map(c=>`<span style="background:${DOT_COLORS[c]}"></span>`).join('')}</div><div class="pname">${GUILDS[p.colors]||p.colors}</div><div class="bar"><div style="width:${Math.max(4,100*(p.winrate-lo)/(hi-lo||1))}%;background:${p.winrate>=avg?'#4caf50':'#e94560'}"></div></div><div class="pwr"><b>${p.winrate.toFixed(1)}%</b> <small>${p.games.toLocaleString()}</small></div></div>`).join('')+'</div>';
+}
 function renderValue(){
+  renderPairs();
   const body=document.getElementById('valueBody');
   if(isPick()){body.innerHTML=`<div class="v-empty">This set only has pick-order data so far, so there are no win rates to compare yet.<br>It will work once 17Lands publishes ${currentMeta.expansion||'this set'}'s game data and you rebuild it.</div>`;return;}
   const pool=allCards.filter(c=>c.rarity===valueRarity&&c.gihwr>0&&(c.ata||c.alsa)>0);
