@@ -8,7 +8,119 @@
     "min_games": 200,
     "games": 74976,
     "generated": "2026-11-29",
-    "source": "17Lands public datasets (CC BY 4.0)"
+    "source": "17Lands public datasets (CC BY 4.0)",
+    "color_pairs": [
+      {
+        "colors": "U",
+        "games": 439,
+        "winrate": 58.3
+      },
+      {
+        "colors": "WU",
+        "games": 9209,
+        "winrate": 56.7
+      },
+      {
+        "colors": "UBRG",
+        "games": 444,
+        "winrate": 56.5
+      },
+      {
+        "colors": "BR",
+        "games": 4870,
+        "winrate": 56.0
+      },
+      {
+        "colors": "UB",
+        "games": 10913,
+        "winrate": 56.0
+      },
+      {
+        "colors": "UR",
+        "games": 6131,
+        "winrate": 55.4
+      },
+      {
+        "colors": "UBG",
+        "games": 4694,
+        "winrate": 55.2
+      },
+      {
+        "colors": "BG",
+        "games": 4526,
+        "winrate": 55.1
+      },
+      {
+        "colors": "URG",
+        "games": 2258,
+        "winrate": 55.0
+      },
+      {
+        "colors": "RG",
+        "games": 5437,
+        "winrate": 54.9
+      },
+      {
+        "colors": "WUB",
+        "games": 2632,
+        "winrate": 54.9
+      },
+      {
+        "colors": "UBR",
+        "games": 2037,
+        "winrate": 54.7
+      },
+      {
+        "colors": "WG",
+        "games": 5153,
+        "winrate": 54.3
+      },
+      {
+        "colors": "BRG",
+        "games": 2559,
+        "winrate": 54.1
+      },
+      {
+        "colors": "WRG",
+        "games": 1297,
+        "winrate": 53.6
+      },
+      {
+        "colors": "UG",
+        "games": 2725,
+        "winrate": 53.3
+      },
+      {
+        "colors": "WBG",
+        "games": 1213,
+        "winrate": 53.3
+      },
+      {
+        "colors": "WUR",
+        "games": 1434,
+        "winrate": 52.5
+      },
+      {
+        "colors": "WB",
+        "games": 2361,
+        "winrate": 52.1
+      },
+      {
+        "colors": "WR",
+        "games": 2194,
+        "winrate": 51.3
+      },
+      {
+        "colors": "WUG",
+        "games": 1054,
+        "winrate": 49.6
+      },
+      {
+        "colors": "WBR",
+        "games": 339,
+        "winrate": 48.1
+      }
+    ]
   },
   "cards": [
     {
