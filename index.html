@@ -182,6 +182,17 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 #quizProgText { font-size:.78rem; color:var(--muted); margin-top:4px; text-align:center; }
 #quizQuestion { font-size:.95rem; color:var(--text); text-align:center; margin-bottom:14px; font-weight:600; }
 #quizGrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; max-width:500px; }
+#quizGrid.pack { grid-template-columns:repeat(3,1fr); gap:6px; max-width:620px; }
+#quizGrid.pack .opt-name { font-size:.6rem; padding:4px; }
+#quizGrid.pack .opt-wr { font-size:.7rem!important; padding:2px 4px 4px; }
+#quizGrid.pack .opt-placeholder { font-size:.65rem; }
+#quizGrid.pack .quiz-option.correct, #quizGrid.pack .quiz-option.wrong { border-width:3px!important; }
+.pack-rank { position:absolute; top:4px; left:4px; background:rgba(0,0,0,.75); color:#fff; font-size:.65rem; font-weight:700; border-radius:8px; padding:1px 6px; }
+.quiz-option { position:relative; }
+#quizFeedback { min-height:1.2em; font-size:.85rem; font-weight:700; text-align:center; margin:-6px 0 10px; }
+#quizNextBtn { display:none; margin-top:14px; background:var(--accent); color:#fff; border:none; padding:12px 26px; border-radius:8px; font-size:.95rem; font-weight:700; cursor:pointer; }
+.deck-select { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:20px; padding:4px 8px; font-size:.75rem; }
+.deck-select:disabled { opacity:.45; }
 .quiz-option { background:var(--card); border:2px solid var(--border); border-radius:12px; overflow:hidden; cursor:pointer; transition:all .2s; }
 .quiz-option:hover { border-color:var(--gold); }
 .quiz-option img { width:100%; aspect-ratio:3/4; object-fit:cover; display:block; }
@@ -273,6 +284,16 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
     <span class="pill" data-top="3">3</span>
     <span class="pill" data-top="4">4</span>
     <span class="pill active" data-top="5">5</span>
+  </div>
+  <div class="filter-group" title="Best cards for a two-color deck">
+    <label>Deck:</label>
+    <select id="deckPick" class="deck-select">
+      <option value="">Any</option>
+      <option value="WU">Azorius (WU)</option><option value="UB">Dimir (UB)</option><option value="BR">Rakdos (BR)</option>
+      <option value="RG">Gruul (RG)</option><option value="WG">Selesnya (GW)</option><option value="WB">Orzhov (WB)</option>
+      <option value="UR">Izzet (UR)</option><option value="BG">Golgari (BG)</option><option value="WR">Boros (RW)</option>
+      <option value="UG">Simic (UG)</option>
+    </select>
   </div>
 </div>
 
@@ -375,6 +396,14 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 <div id="quizSetupScreen">
   <h2>🎯 Quiz Setup</h2>
   <div class="setup-section">
+    <label>Quiz type</label>
+    <div class="pill-row">
+      <span class="pill active" data-qtype="four">Best of 4</span>
+      <span class="pill" data-qtype="pack">Full pack (14 cards)</span>
+    </div>
+    <div id="packNote" style="display:none;font-size:.72rem;color:var(--muted);margin-top:6px">Packs are dealt like real boosters: 10 commons, 3 uncommons, 1 rare or mythic. Rarity and color filters don't apply. "Number of questions" = number of packs.</div>
+  </div>
+  <div class="setup-section">
     <label>Rarity</label>
     <div class="pill-row">
       <span class="pill active" data-qfilter="rarity" data-val="all">All</span>
@@ -415,7 +444,9 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
     <div id="quizProgText"></div>
   </div>
   <div id="quizQuestion">Which card has the highest GIH Win Rate?</div>
+  <div id="quizFeedback"></div>
   <div id="quizGrid"></div>
+  <button id="quizNextBtn" onclick="nextPack()">Next pack ▶</button>
 </div>
 
 <div id="quizResultScreen">
@@ -572,7 +603,7 @@ async function loadSelectedSet(){
     const r=await fetch(`${BASE_URL}${selectedFile}`);
     if(!r.ok)throw new Error(`Could not load ${selectedFile} (${r.status}).`);
     const data=await r.json();
-    currentMeta=data.meta||{};allCards=sortCards(data.cards||[]);
+    currentMeta=data.meta||{};allCards=sortCards(data.cards||[]);allPool=data.all_cards||[];studyPair='';
     if(!allCards.length)throw new Error('No cards found.');
     setProgress(100);await sleep(200);
     document.getElementById('homeBtn').style.display='block';
@@ -602,20 +633,36 @@ function goHome(){
 }
 
 // ── STUDY ──────────────────────────────────────────────────────────────────
-let studyTop=5;
-function applyFilters(){
-  deck=allCards.filter(c=>(filterRarities.has('all')||filterRarities.has(c.rarity))&&(filterColors.has('all')||filterColors.has(c.color))&&getRank(c)<=studyTop);
-  idx=0;flipped=false;if(deck.length)render();
+let studyTop=5,studyPair='',allPool=[];
+function pairList(p){
+  const src=((currentMeta.pair_cards||{})[p]||[]).map(c=>({...c,pairOf:p}));
+  ['common','uncommon','rare','mythic'].forEach(r=>{src.filter(c=>c.rarity===r).sort((a,b)=>b.gihwr-a.gihwr).forEach((c,i)=>c.pairRank=i+1);});
+  return src;
 }
+function syncDeckPicker(){
+  const sel=document.getElementById('deckPick');const has=!!currentMeta.pair_cards&&!isPick();
+  sel.disabled=!has;sel.title=has?'Best cards for a two-color deck':'Rebuild this set with the latest builder to use deck picks';
+  if(!has)studyPair='';sel.value=studyPair;
+  document.querySelectorAll('.pill[data-filter="color"]').forEach(x=>x.style.opacity=studyPair?'.35':'');
+}
+function applyFilters(){
+  syncDeckPicker();
+  const rarOk=c=>filterRarities.has('all')||filterRarities.has(c.rarity);
+  if(studyPair){deck=pairList(studyPair).filter(c=>rarOk(c)&&c.pairRank<=studyTop);}
+  else deck=allCards.filter(c=>rarOk(c)&&(filterColors.has('all')||filterColors.has(c.color))&&getRank(c)<=studyTop);
+  idx=0;flipped=false;if(deck.length)render();
+  else{document.getElementById('progText').textContent='No cards match these filters';document.getElementById('frontFace').innerHTML='';document.getElementById('backFace').innerHTML='';}
+}
+document.getElementById('deckPick').onchange=e=>{studyPair=e.target.value;applyFilters();};
 function render(){
   const c=deck[idx];
   document.getElementById('flashcard').classList.remove('flipped');flipped=false;
   document.getElementById('progFill').style.width=((idx+1)/deck.length*100)+'%';
-  document.getElementById('progText').textContent=`${idx+1} / ${deck.length} · ${currentMeta.expansion||''} ${currentMeta.format||''}${isPick()?' · pick order':''}${playersNote()}`;
+  document.getElementById('progText').textContent=`${idx+1} / ${deck.length} · ${currentMeta.expansion||''} ${currentMeta.format||''}${isPick()?' · pick order':''}${c.pairOf?' · in '+(GUILDS[c.pairOf]||c.pairOf)+' decks':''}${playersNote()}`;
   const imgHtml=c.image?`<img src="${c.image}" alt="${c.name}" loading="lazy">`:`<div class="card-img-placeholder"><div style="font-size:3rem">🃏</div><div class="big-name">${c.name}</div></div>`;
   document.getElementById('frontFace').innerHTML=`<div class="card-header"><span class="rarity-badge rarity-${c.rarity}">${c.rarity}</span><div class="color-dot dot-${c.color}"></div></div><div class="card-img-area">${imgHtml}</div><div class="card-footer">Tap to reveal stats</div>`;
   const grade=calcGrade(score(c)),rank=getRank(c);
-  document.getElementById('backFace').innerHTML=`<div class="back-name">${c.name}</div><div class="stats-grid"><div class="stat-box"><div class="stat-val" style="color:#4caf50">${fmt(c)}</div><div class="stat-lbl">${metricLabel()}</div></div><div class="stat-box"><div class="stat-val" style="color:${gradeColor(grade)};font-size:2rem;font-weight:900">${grade}</div><div class="stat-lbl">Grade</div></div><div class="stat-box"><div class="stat-val" style="color:#64b5f6">${c.alsa||'—'}</div><div class="stat-lbl">Avg Pick</div></div><div class="stat-box"><div class="stat-val" style="color:#ffb74d">${c.gpwr?c.gpwr+'%':'—'}</div><div class="stat-lbl">GP Win Rate</div></div></div><div class="rank-line">Rank <span>#${rank}</span> ${c.rarity} in <span>${COLOR_NAMES[c.color]||c.color}</span></div>`;
+  document.getElementById('backFace').innerHTML=`<div class="back-name">${c.name}</div><div class="stats-grid"><div class="stat-box"><div class="stat-val" style="color:#4caf50">${fmt(c)}</div><div class="stat-lbl">${metricLabel()}</div></div><div class="stat-box"><div class="stat-val" style="color:${gradeColor(grade)};font-size:2rem;font-weight:900">${grade}</div><div class="stat-lbl">Grade</div></div><div class="stat-box"><div class="stat-val" style="color:#64b5f6">${c.alsa||'—'}</div><div class="stat-lbl">Avg Pick</div></div><div class="stat-box"><div class="stat-val" style="color:#ffb74d">${c.gpwr?c.gpwr+'%':'—'}</div><div class="stat-lbl">GP Win Rate</div></div></div><div class="rank-line">Rank <span>#${rank}</span> ${c.rarity} in <span>${c.pairOf?(GUILDS[c.pairOf]||c.pairOf)+' decks':(COLOR_NAMES[c.color]||c.color)}</span></div>`;
 }
 function navigate(dir){idx=(idx+dir+deck.length)%deck.length;render();}
 function flipCard(){flipped=!flipped;document.getElementById('flashcard').classList.toggle('flipped',flipped);}
@@ -729,7 +776,25 @@ document.querySelectorAll('[data-qfilter]').forEach(p=>{
   };
 });
 
+let quizType='four',packRankSum=0;
+document.querySelectorAll('[data-qtype]').forEach(p=>{p.onclick=()=>{document.querySelectorAll('[data-qtype]').forEach(x=>x.classList.remove('active'));p.classList.add('active');quizType=p.dataset.qtype;document.getElementById('packNote').style.display=quizType==='pack'?'block':'none';};});
+function dealPack(){
+  const by=r=>shuffle(allPool.filter(c=>c.rarity===r));
+  const myth=by('mythic'),rare=by('rare');
+  const top=(myth.length&&(Math.random()<1/8||!rare.length))?myth[0]:rare[0];
+  const pack=[...(top?[top]:[]),...by('uncommon').slice(0,3),...by('common').slice(0,10)];
+  return shuffle(pack);
+}
+function startPackQuiz(){
+  if(allPool.length<14){alert('Pack mode needs this set rebuilt with the latest builder (it saves every card, not just the top ones).');return;}
+  const total=Math.min(quizCount,50);quizQuestions=[];
+  for(let i=0;i<total;i++){const pack=dealPack();const correct=pack.reduce((b,c)=>score(c)>score(b)?c:b,pack[0]);quizQuestions.push({correct,options:pack,pack:true});}
+  document.getElementById('quizQuestion').textContent=isPick()?'Pick the card strong drafters take first':'Pick the best card in this pack';
+  quizIdx=0;quizScore=0;quizMissed=[];packRankSum=0;showScreen('quiz');renderQuizQuestion();
+}
+function nextPack(){document.getElementById('quizNextBtn').style.display='none';renderQuizQuestion();}
 function startQuiz(){
+  if(quizType==='pack'){startPackQuiz();return;}
   let pool=allCards.filter(c=>(quizRarities.has('all')||quizRarities.has(c.rarity))&&(quizColors.has('all')||quizColors.has(c.color)));
   if(pool.length<4){alert('Need at least 4 cards. Try broader filters.');return;}
   pool=shuffle([...pool]);
@@ -742,13 +807,14 @@ function renderQuizQuestion(){
   if(quizIdx>=quizQuestions.length){endQuiz();return;}
   quizLocked=false;
   const q=quizQuestions[quizIdx];
+  document.getElementById('quizGrid').classList.toggle('pack',!!q.pack);document.getElementById('quizFeedback').textContent='';
   document.getElementById('quizProgFill').style.width=(quizIdx/quizQuestions.length*100)+'%';
-  document.getElementById('quizProgText').textContent=`Question ${quizIdx+1} of ${quizQuestions.length} · Score: ${quizScore}`;
+  document.getElementById('quizProgText').textContent=q.pack?`Pack ${quizIdx+1} of ${quizQuestions.length} · Best picks: ${quizScore}`:`Question ${quizIdx+1} of ${quizQuestions.length} · Score: ${quizScore}`;
   const grid=document.getElementById('quizGrid');grid.innerHTML='';
   q.options.forEach(card=>{
     const div=document.createElement('div');div.className='quiz-option';
     const imgHtml=card.image?`<img src="${card.image}" alt="${card.name}" loading="lazy">`:`<div class="opt-placeholder">${card.name}</div>`;
-    div.innerHTML=`${imgHtml}<div class="opt-name">${card.name}</div><div class="opt-wr">${isPick()?fmt(card):card.gihwr+'% GIH WR'}</div>`;
+    div.innerHTML=`${imgHtml}<div class="opt-name">${card.name}</div><div class="opt-wr">${isPick()||q.pack?fmt(card):card.gihwr+'% GIH WR'}</div>`;div.dataset.name=card.name;
     div.onclick=()=>pickQuizOption(div,card,q.correct);
     grid.appendChild(div);
   });
@@ -756,6 +822,15 @@ function renderQuizQuestion(){
 
 function pickQuizOption(el,picked,correct){
   if(quizLocked)return;quizLocked=true;
+  const q=quizQuestions[quizIdx];
+  if(q.pack){
+    const ranked=[...q.options].sort((a,b)=>score(b)-score(a));
+    document.querySelectorAll('.quiz-option').forEach(opt=>{const c=q.options.find(x=>x.name===opt.dataset.name);const r=ranked.indexOf(c)+1;opt.classList.add('reveal');opt.insertAdjacentHTML('beforeend',`<div class="pack-rank">#${r}</div>`);if(c===correct){opt.classList.remove('reveal');opt.classList.add('correct');}});
+    const r=ranked.indexOf(picked)+1;packRankSum+=r;
+    if(picked===correct){quizScore++;document.getElementById('quizFeedback').innerHTML='<span style="color:#4caf50">✓ Best card in the pack!</span>';}
+    else{el.classList.remove('reveal');el.classList.add('wrong');quizMissed.push({picked,correct});document.getElementById('quizFeedback').innerHTML=`<span style="color:#e94560">Your pick was #${r} of ${q.options.length}</span> · best: ${correct.name}`;}
+    quizIdx++;document.getElementById('quizNextBtn').textContent=quizIdx>=quizQuestions.length?'See results ▶':'Next pack ▶';document.getElementById('quizNextBtn').style.display='inline-block';return;
+  }
   const allOpts=document.querySelectorAll('.quiz-option');
   allOpts.forEach(opt=>opt.classList.add('reveal'));
   const isCorrect=score(picked)===score(correct);
@@ -768,7 +843,7 @@ function endQuiz(){
   const total=quizQuestions.length,pct=Math.round(quizScore/total*100);
   recordQuizResult(quizScore,total,quizMissed);
   document.getElementById('resultScore').textContent=`${quizScore}/${total}`;
-  document.getElementById('resultLabel').textContent=`${pct}% correct`;
+  document.getElementById('resultLabel').textContent=quizQuestions[0]&&quizQuestions[0].pack?`${pct}% best picks · average pick rank #${(packRankSum/total).toFixed(1)} of 14`:`${pct}% correct`;
   document.getElementById('resultGrade').textContent=pct>=95?'🏆 Perfect Drafter!':pct>=80?'🌟 Strong Pick!':pct>=65?'👍 Getting There!':pct>=50?'📚 Keep Studying!':'💪 Practice Makes Perfect!';
   const ml=document.getElementById('missedList');
   if(quizMissed.length){ml.innerHTML=`<h3>❌ Missed (${quizMissed.length} cards)</h3>`+quizMissed.map(m=>`<div class="missed-item"><span class="mi-name">${m.correct.name}</span><span class="mi-wr">${fmt(m.correct)}</span></div>`).join('');document.getElementById('reviewBtn').style.display='block';}
@@ -846,14 +921,14 @@ document.addEventListener('touchend',e=>{if(currentMode!=='study'||!deck.length)
 // ── HELPERS ────────────────────────────────────────────────────────────────
 function isPick(){return currentMeta.metric==='ata';}
 function score(c){return isPick()?-(c.ata||99):(c.gihwr||0);}
-function fmt(c){return isPick()?`Pick ${c.ata}`:`${c.gihwr}%`;}
+function fmt(c){return isPick()?`Pick ${c.ata}`:`${(+c.gihwr).toFixed(1)}%`;}
 function metricLabel(){return isPick()?'Avg Pick (drafters)':'GIH Win Rate';}
 function playersNote(){return currentMeta.players?` · ${currentMeta.players}`:'';}
 function sortCards(cards){return[...cards].sort((a,b)=>{const ri=RARITY_ORDER.indexOf(a.rarity)-RARITY_ORDER.indexOf(b.rarity);if(ri!==0)return ri;const ci=COLOR_ORDER.indexOf(a.color)-COLOR_ORDER.indexOf(b.color);if(ci!==0)return ci;return score(b)-score(a);});}
 function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
 function calcGrade(wr){const vals=allCards.map(score);const mean=vals.reduce((a,b)=>a+b,0)/vals.length;const std=Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length)||1;const z=(wr-mean)/std;if(z>=2)return'A+';if(z>=1.33)return'A';if(z>=0.67)return'B+';if(z>=0)return'B';if(z>=-0.67)return'C+';if(z>=-1.33)return'C';if(z>=-1.67)return'D';return'F';}
 function gradeColor(g){if(g==='A+'||g==='A')return'#4caf50';if(g==='B+'||g==='B')return'#8bc34a';if(g==='C+'||g==='C')return'#ffeb3b';if(g==='D')return'#ff9800';return'#e94560';}
-function getRank(card){return allCards.filter(c=>c.rarity===card.rarity&&c.color===card.color).sort((a,b)=>score(b)-score(a)).findIndex(c=>c.name===card.name)+1;}
+function getRank(card){if(card.pairOf)return card.pairRank;const src=allCards.some(c=>c.name===card.name)?allCards:allPool;return src.filter(c=>c.rarity===card.rarity&&c.color===card.color).sort((a,b)=>score(b)-score(a)).findIndex(c=>c.name===card.name)+1;}
 function setMsg(m,s){document.getElementById('loadMsg').textContent=m;document.getElementById('loadSub').textContent=s;}
 function setProgress(p){document.getElementById('loadFill').style.width=p+'%';}
 function showError(m){const e=document.getElementById('errorBox');e.textContent='⚠ '+m;e.style.display='block';}
