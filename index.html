@@ -51,6 +51,8 @@ header h1 { font-size:1.1rem; color:var(--gold); flex:1; }
 .sig-row .cells { display:flex; gap:4px; flex:1; }
 .sig-cell { flex:1; text-align:center; border-radius:6px; padding:4px 0; font-weight:700; border:1px solid var(--border); }
 .sig-gem { font-size:.72rem; color:var(--muted); margin:2px 0 0 76px; }
+.ch { text-decoration:underline dotted rgba(255,255,255,.35); text-underline-offset:3px; }
+#cardHover { position:fixed; z-index:1000; width:230px; border-radius:11px; box-shadow:0 8px 28px rgba(0,0,0,.6); pointer-events:none; display:none; background:#0a0a18; }
 .dr-colors i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:3px; vertical-align:middle; }
 #valueScreen { padding:20px 16px; max-width:600px; margin:0 auto; }
 #valueScreen h2 { font-size:1.2rem; color:var(--gold); margin-bottom:6px; }
@@ -882,7 +884,7 @@ function endQuiz(){
   document.getElementById('resultLabel').textContent=quizQuestions[0]&&quizQuestions[0].pack?`${pct}% best picks · average pick rank #${(packRankSum/total).toFixed(1)} of 14`:`${pct}% correct`;
   document.getElementById('resultGrade').textContent=pct>=95?'🏆 Perfect Drafter!':pct>=80?'🌟 Strong Pick!':pct>=65?'👍 Getting There!':pct>=50?'📚 Keep Studying!':'💪 Practice Makes Perfect!';
   const ml=document.getElementById('missedList');
-  if(quizMissed.length){ml.innerHTML=`<h3>❌ Missed (${quizMissed.length} cards)</h3>`+quizMissed.map(m=>`<div class="missed-item"><span class="mi-name">${m.correct.name}</span><span class="mi-wr">${fmt(m.correct)}</span></div>`).join('');document.getElementById('reviewBtn').style.display='block';}
+  if(quizMissed.length){ml.innerHTML=`<h3>❌ Missed (${quizMissed.length} cards)</h3>`+quizMissed.map(m=>`<div class="missed-item"><span class="mi-name">${ci(m.correct)}</span><span class="mi-wr">${fmt(m.correct)}</span></div>`).join('');document.getElementById('reviewBtn').style.display='block';}
   else{ml.innerHTML='<h3 style="color:var(--correct)">✓ Perfect score!</h3>';document.getElementById('reviewBtn').style.display='none';}
   showScreen('quizResult');
 }
@@ -926,7 +928,7 @@ function renderValue(){
   const pct=wr=>{const better=pool.filter(c=>c.gihwr>wr).length;return Math.max(1,Math.round(100*(better+1)/pool.length));};
   const row=(x,kind)=>{const c=x.c;
     const why=kind==='s'?`Top ${pct(c.gihwr)}% win rate, but usually taken around pick ${Math.round(pick(c))}`:`Taken around pick ${Math.round(pick(c))}, but wins less than most ${valueRarity}s here`;
-    return `<div class="v-row" data-name="${c.name.replace(/"/g,'&quot;')}"><div class="v-dot" style="background:${DOT_COLORS[c.color]||'#888'}"></div><div class="v-name">${c.name}<div class="v-why">${why}</div></div><div class="v-stat"><b style="color:${kind==='s'?'#4caf50':'#e94560'}">${c.gihwr}%</b>pick ${pick(c)}</div></div>`;};
+    return `<div class="v-row" data-name="${c.name.replace(/"/g,'&quot;')}"><div class="v-dot" style="background:${DOT_COLORS[c.color]||'#888'}"></div><div class="v-name">${ci(c)}<div class="v-why">${why}</div></div><div class="v-stat"><b style="color:${kind==='s'?'#4caf50':'#e94560'}">${c.gihwr}%</b>pick ${pick(c)}</div></div>`;};
   const sec=(title,sub,list,kind)=>`<div class="v-section"><h3>${title}</h3><div class="v-sub">${sub}</div>${list.length?list.map(x=>row(x,kind)).join(''):'<div class="v-empty">None stand out in this rarity.</div>'}</div>`;
   body.innerHTML=sec('🟢 Sleepers','Win more than their pick position suggests. You can often take something else first and still get these later.',sleepers,'s')
     +sec('🔴 Overpicked','Drafters take these early, but they win less than cards picked after them.',over,'o')
@@ -934,6 +936,26 @@ function renderValue(){
   body.querySelectorAll('.v-row').forEach(r=>r.onclick=()=>{const card=allCards.find(c=>c.name===r.dataset.name);if(!card)return;switchMode('study');const i=deck.findIndex(c=>c.name===card.name);if(i>=0){idx=i;render();}else{deck=[card];idx=0;render();}});
 }
 
+
+
+// ── Card picture on hover (mouse/trackpad only) ────────────────────────────
+function ci(c,label){const t=label||(c&&c.name)||'';return c&&c.image?`<span class="ch" data-img="${c.image}">${t}</span>`:t;}
+(function(){
+  if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  const img=document.createElement('img');img.id='cardHover';img.alt='';document.body.appendChild(img);
+  let cur=null;
+  const place=e=>{const w=230,h=img.offsetHeight||320,pad=16;
+    let x=e.clientX+pad,y=e.clientY+pad;
+    if(x+w>window.innerWidth-8)x=e.clientX-w-pad;
+    if(y+h>window.innerHeight-8)y=Math.max(8,window.innerHeight-h-8);
+    img.style.left=x+'px';img.style.top=y+'px';};
+  document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('[data-img]');
+    if(el&&el!==cur){cur=el;img.src=el.dataset.img;img.style.display='block';place(e);}});
+  document.addEventListener('mousemove',e=>{if(cur)place(e);});
+  document.addEventListener('mouseout',e=>{if(!cur)return;const to=e.relatedTarget;
+    if(!to||!cur.contains(to)){cur=null;img.style.display='none';}});
+  window.addEventListener('scroll',()=>{if(cur){cur=null;img.style.display='none';}},{passive:true});
+})();
 
 // ── MY DRAFTS (pick review from the user's own Arena log) ──────────────────
 const DRAFTS_KEY='mtg_my_drafts', setCache={};
@@ -1017,7 +1039,7 @@ async function openDraft(id){
     [1,2,3].forEach(pk=>{const o=sig[pk]||{};
       html+=`<div class="sig-row"><span class="lbl">Pack ${pk}</span><div class="cells">`+SIG.map(k=>{const n=o[k]||0,a=n/mx;return `<div class="sig-cell" style="background:${n?`color-mix(in srgb, ${DOT_COLORS[k]} ${Math.round(40+60*a)}%, var(--bg))`:'transparent'};color:${n?(k==='W'&&a>0.5?'#222':'#fff'):'var(--muted)'}" title="${cname(k)}">${n||'·'}</div>`;}).join('')+`</div></div>`;
       const latest={};(gems[pk]||[]).forEach(x=>{if(!latest[x.c.name]||x.pick>latest[x.c.name].pick)latest[x.c.name]=x;});const g=Object.values(latest).sort((a,b)=>val(b.c)-val(a.c)).slice(0,3);
-      if(g.length)html+=`<div class="sig-gem">Late: ${g.map(x=>`${x.c.name} <span style="opacity:.8">at pick ${x.pick}</span>`).join(' · ')}</div>`;});
+      if(g.length)html+=`<div class="sig-gem">Late: ${g.map(x=>`${ci(x.c)} <span style="opacity:.8">at pick ${x.pick}</span>`).join(' · ')}</div>`;});
     html+=`<div class="v-sub" style="margin-top:10px;color:var(--text)">Most open: <b>${openC.slice(0,2).map(cname).join(' and ')||'—'}</b> · You drafted mostly: <b>${mine2.map(cname).join(' and ')||'—'}</b>${openC.length&&mine2.length&&!mine2.includes(openC[0])?` · <span style="color:#ffb74d">${cname(openC[0])} looked open but you mostly passed it</span>`:''}</div></div>`;
   }
   [1,2,3].forEach(pk=>{
@@ -1026,10 +1048,10 @@ async function openDraft(id){
     html+=`<div class="dr-pack"><h3>Pack ${pk}${bp&&bp.n?` · best card ${Math.round(100*bp.best/bp.n)}% · avg rank ${(bp.sum/bp.n).toFixed(1)}`:''}</h3>${colHtml?`<div class="dr-colors">Your picks: ${colHtml}</div>`:''}`;
     html+=rows.filter(r=>r.p.pack===pk).map(r=>{
       const {p,mine,rank,of,top}=r;
-      const fullHtml=(r.full.length||r.unknown.length)?`<div class="dr-full">`+r.full.map((c,i)=>`<div class="${c===mine?'you':c===top?'top':''}"><span>${i+1}. ${c.name}${c===mine?' ← you':''}</span><span>${show(c)}</span></div>`).join('')+r.unknown.map(n=>`<div class="nd"><span>${n}${n===p.picked?' ← you':''}</span><span>no data</span></div>`).join('')+`</div>`:'';
+      const fullHtml=(r.full.length||r.unknown.length)?`<div class="dr-full">`+r.full.map((c,i)=>`<div class="${c===mine?'you':c===top?'top':''}"><span>${i+1}. ${ci(c)}${c===mine?' ← you':''}</span><span>${show(c)}</span></div>`).join('')+r.unknown.map(n=>`<div class="nd"><span>${n}${n===p.picked?' ← you':''}</span><span>no data</span></div>`).join('')+`</div>`:'';
       if(!rank)return `<div class="dr-pick"><span class="pk">p${p.pick}</span><span class="ic">·</span><div class="tx">${p.picked}<div class="sub">${p.pack_cards.length<=1?'last card':'not enough data to grade'}</div></div>${fullHtml?'<span class="more">pack ▾</span>':''}</div>${fullHtml}`;
       const ok=rank===1;
-      return `<div class="dr-pick"><span class="pk">p${p.pick}</span><span class="ic">${ok?'✅':rank<=3?'🟡':'❌'}</span><div class="tx">${p.picked} <span style="color:var(--muted)">(${show(mine)})</span><div class="sub">${ok?`Best of ${of} graded cards`:`#${rank} of ${of} · best: <b style="color:var(--text)">${top.name}</b> (${show(top)})`}</div></div><span class="more">pack ▾</span></div>${fullHtml}`;
+      return `<div class="dr-pick"><span class="pk">p${p.pick}</span><span class="ic">${ok?'✅':rank<=3?'🟡':'❌'}</span><div class="tx">${ci(mine,p.picked)} <span style="color:var(--muted)">(${show(mine)})</span><div class="sub">${ok?`Best of ${of} graded cards`:`#${rank} of ${of} · best: <b style="color:var(--text)">${ci(top)}</b> (${show(top)})`}</div></div><span class="more">pack ▾</span></div>${fullHtml}`;
     }).join('')+'</div>';
   });
   body.innerHTML=html;
